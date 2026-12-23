@@ -20,15 +20,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
 
-    const wf = b.addWriteFiles();
-    const hdr = wf.add("_.h",
-        \\#define GLFW_INCLUDE_NONE
-        \\#include <GLFW/glfw3.h>
-    );
-
     const translate_c = b.dependency("translate_c", .{});
     var t: Translator = .init(translate_c, .{
-        .c_source_file = hdr,
+        .c_source_file = b.path("src-zig/c.h"),
         .target = target,
         .optimize = optimize,
     });
