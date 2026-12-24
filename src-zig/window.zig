@@ -4,10 +4,10 @@ pub const Window = opaque {
     pub fn init(
         width: c_int,
         height: c_int,
-        title: []const u8,
+        title: [:0]const u8,
         monitor: ?*glfw.Monitor,
     ) glfw.Error!*Window {
-        if (glfwCreateWindow(width, height, title, monitor, null)) |window| {
+        if (glfwCreateWindow(width, height, title.ptr, monitor, null)) |window| {
             return window;
         }
         try glfw.errorCheck();

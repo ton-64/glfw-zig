@@ -64,6 +64,7 @@ pub const Error = error{
     FeatureUnavailable,
     FeatureUnimplemented,
     PlatformUnavailable,
+    Unknown,
 };
 
 pub const ErrorCode = enum(c_int) {
@@ -83,13 +84,34 @@ pub const ErrorCode = enum(c_int) {
     feature_unimplemented = 0x0001000D,
     platform_unavailable = 0x0001000E,
     _,
+
+    pub fn toZig(self: ErrorCode) ?Error {
+        return switch (self) {
+            .none => null,
+            .not_initialized => Error.NotInitialized,
+            .no_current_context => Error.NoCurrentContext,
+            .invalid_enum => Error.InvalidEnum,
+            .invalid_value => Error.InvalidValue,
+            .out_of_memory => Error.OutOfMemory,
+            .api_unavailable => Error.APIUnavailable,
+            .version_unavailable => Error.VersionUnavailable,
+            .platform_error => Error.PlatformError,
+            .format_unavailable => Error.FormatUnavailable,
+            .no_window_context => Error.NoWindowContext,
+            .cursor_unavailable => Error.CursorUnavailable,
+            .feature_unavailable => Error.FeatureUnavailable,
+            .feature_unimplemented => Error.FeatureUnimplemented,
+            .platform_unavailable => Error.PlatformUnavailable,
+            _ => Error.Unknown,
+        };
+    }
 };
 
 pub fn init(hints: InitHints) Error!void {
     glfwInitHint(.joystick_hat_buttons, @intFromBool(hints.joystick_hat_buttons));
     glfwInitHint(.platform, @backingInt(hints.platform));
     glfwInitHint(.angle_platform_type, @backingInt(hints.angle_platform));
-    glfwInitHint(.cocoa_chdir_resources, @intFromBool(hints.cocoa.chdir_resources));
+    glfwInitHint(.cocoa_chdir_resources, @intFromBool(hints.cocoa_chdir_resources));
     glfwInitHint(.cocoa_menubar, @intFromBool(hints.cocoa_menu_bar));
     glfwInitHint(.x11_xcb_vulkan_surface, @intFromBool(hints.xcb_vulkan_surface));
 
@@ -102,23 +124,7 @@ pub fn init(hints: InitHints) Error!void {
 pub const deinit = glfwTerminate;
 
 pub fn errorCheck() Error!void {
-    return switch (glfwGetError(null)) {
-        .NoError => null,
-        .NotInitialized => Error.NotInitialized,
-        .NoCurrentContext => Error.NoCurrentContext,
-        .InvalidEnum => Error.InvalidEnum,
-        .InvalidValue => Error.InvalidValue,
-        .OutOfMemory => Error.OutOfMemory,
-        .APIUnavailable => Error.APIUnavailable,
-        .VersionUnavailable => Error.VersionUnavailable,
-        .PlatformError => Error.PlatformError,
-        .FormatUnavailable => Error.FormatUnavailable,
-        .NoWindowContext => Error.NoWindowContext,
-        .CursorUnavailable => Error.CursorUnavailable,
-        .FeatureUnavailable => Error.FeatureUnavailable,
-        .FeatureUnimplemented => Error.FeatureUnimplemented,
-        .PlatformUnavailable => Error.PlatformUnavailable,
-    };
+    if (ErrorCode.toZig(glfwGetError(null))) |err| return err;
 }
 
 pub const getPlatform = glfwGetPlatform;
