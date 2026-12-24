@@ -159,6 +159,27 @@ pub const Window = opaque {
         return glfwGetWindowUserPointer(self);
     }
 
+    pub fn glBindContext(self: *Window) glfw.Error!void {
+        glfwMakeContextCurrent(self);
+        try glfw.errorCheck();
+    }
+
+    pub fn glUnbindContext(_: *Window) void {
+        glfwMakeContextCurrent(null);
+    }
+
+    pub fn glGetCurrentContext() glfw.Error!*Window {
+        if (glfwGetCurrentContext()) |window| {
+            return window;
+        }
+        try glfw.errorCheck();
+        unreachable;
+    }
+
+    pub fn glSwapBuffers(self: *Window) void {
+        glfwSwapBuffers(self);
+    }
+
     pub const Attribute = enum(c_int) {
         focused = 0x00020001,
         iconified = 0x00020002,
@@ -203,3 +224,8 @@ extern fn glfwGetWindowAttrib(window: ?*Window, attrib: Window.Attribute) c_int;
 extern fn glfwSetWindowAttrib(window: ?*Window, attrib: Window.Attribute, value: c_int) void;
 extern fn glfwSetWindowUserPointer(window: ?*Window, pointer: ?*anyopaque) void;
 extern fn glfwGetWindowUserPointer(window: ?*Window) ?*anyopaque;
+
+// openGL
+extern fn glfwMakeContextCurrent(window: ?*Window) void;
+extern fn glfwGetCurrentContext() ?*Window;
+extern fn glfwSwapBuffers(*Window) void;

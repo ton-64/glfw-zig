@@ -107,6 +107,8 @@ pub const ErrorCode = enum(c_int) {
     }
 };
 
+pub const Proc = *const fn () callconv(.c) void;
+
 pub fn init(hints: InitHints) Error!void {
     glfwInitHint(.joystick_hat_buttons, @intFromBool(hints.joystick_hat_buttons));
     glfwInitHint(.platform, @backingInt(hints.platform));
@@ -136,6 +138,10 @@ pub const waitEvents = glfwWaitEvents;
 pub const waitEventsTimeout = glfwWaitEventsTimeout;
 pub const postEmptyEvent = glfwPostEmptyEvent;
 
+pub fn glLoader(name: [*:0]const u8) callconv(.c) ?*const anyopaque {
+    return @ptrCast(glfwGetProcAddress(name));
+}
+
 extern fn glfwInit() c_int;
 extern fn glfwTerminate() void;
 extern fn glfwInitHint(InitHintCode, value: c_int) void;
@@ -148,3 +154,5 @@ extern fn glfwPollEvents() void;
 extern fn glfwWaitEvents() void;
 extern fn glfwWaitEventsTimeout(timeout: f64) void;
 extern fn glfwPostEmptyEvent() void;
+
+extern fn glfwGetProcAddress(proc_name: [*:0]const u8) ?Proc;
