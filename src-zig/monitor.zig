@@ -10,8 +10,12 @@ pub const Monitor = opaque {
         return @as([*]*Monitor, undefined)[0..0];
     }
 
-    pub fn getPrimary() ?*Monitor {
-        return glfwGetPrimaryMonitor();
+    pub fn getPrimary() glfw.Error!*Monitor {
+        if (glfwGetPrimaryMonitor()) |monitor| {
+            return monitor;
+        }
+        try glfw.errorCheck();
+        unreachable;
     }
 
     pub fn getPhsyicalSize(self: *Monitor) glfw.Error![2]c_int {
