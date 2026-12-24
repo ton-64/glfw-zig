@@ -1,5 +1,4 @@
 const std = @import("std");
-const Translator = @import("translate_c").Translator;
 
 pub const UnixBackend = enum {
     none,
@@ -19,15 +18,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-
-    const translate_c = b.dependency("translate_c", .{});
-    var t: Translator = .init(translate_c, .{
-        .c_source_file = b.path("src-zig/c.h"),
-        .target = target,
-        .optimize = optimize,
-    });
-    t.addIncludePath(b.path("include"));
-    mod.addImport("c", t.mod);
 
     mod.addIncludePath(b.path("include"));
     mod.addCSourceFiles(.{
@@ -65,6 +55,29 @@ pub fn build(b: *std.Build) void {
                     "src/win32_monitor.c",
                     "src/win32_window.c",
                     "src/wgl_context.c",
+                },
+            });
+        },
+        .macos => {
+            mod.linkSystemLibrary("objc", .{});
+            mod.linkFramework("IOKit", .{});
+            mod.linkFramework("CoreFoundation", .{});
+            mod.linkFramework("AppKit", .{});
+            mod.linkFramework("CoreServices", .{});
+            mod.linkFramework("CoreGraphics", .{});
+            mod.linkFramework("Foundation", .{});
+            mod.linkFramework("QuartzCore", .{});
+            mod.addCMacro("_GLFW_COCOA", "1");
+            mod.addCSourceFiles(.{
+                .files = &.{
+                    "src/cocoa_time.c",
+                    "src/cocoa_thread.c",
+                    "src/cocoa_module.c",
+                    "src/cocoa_init.m",
+                    "src/cocoa_joystick.m",
+                    "src/cocoa_monitor.m",
+                    "src/cocoa_window.m",
+                    "src/nsgl_context.m",
                 },
             });
         },
@@ -116,29 +129,6 @@ pub fn build(b: *std.Build) void {
                 .none => {},
             }
         },
-        .macos => {
-            mod.linkSystemLibrary("objc", .{});
-            mod.linkFramework("IOKit", .{});
-            mod.linkFramework("CoreFoundation", .{});
-            mod.linkFramework("AppKit", .{});
-            mod.linkFramework("CoreServices", .{});
-            mod.linkFramework("CoreGraphics", .{});
-            mod.linkFramework("Foundation", .{});
-            mod.linkFramework("QuartzCore", .{});
-            mod.addCMacro("_GLFW_COCOA", "1");
-            mod.addCSourceFiles(.{
-                .files = &.{
-                    "src/cocoa_time.c",
-                    "src/cocoa_thread.c",
-                    "src/cocoa_module.c",
-                    "src/cocoa_init.m",
-                    "src/cocoa_joystick.m",
-                    "src/cocoa_monitor.m",
-                    "src/cocoa_window.m",
-                    "src/nsgl_context.m",
-                },
-            });
-        },
         else => {},
     }
 
@@ -147,5 +137,6 @@ pub fn build(b: *std.Build) void {
         .root_module = mod,
         .linkage = .static,
     });
+    lib.installHeadersDirectory(b.path("include/GLFW"), "GLFW", .{});
     b.installArtifact(lib);
 }

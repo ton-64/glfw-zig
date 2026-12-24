@@ -1,4 +1,53 @@
-pub const c = @import("c");
+pub const Monitor = @import("monitor.zig").Monitor;
+
+pub const Image = extern struct {
+    width: c_int,
+    height: c_int,
+    pixels: [*]u8,
+};
+
+pub const Window = @import("window.zig").Window;
+
+pub const AnglePlatform = enum(c_int) {
+    none = 0x00037001,
+    opengl = 0x00037002,
+    opengles = 0x00037003,
+    d3d9 = 0x00037004,
+    d3d11 = 0x00037005,
+    vulkan = 0x00037007,
+    metal = 0x00037008,
+    _,
+};
+
+pub const Platform = enum(c_int) {
+    any = 0x00060000,
+    win32 = 0x00060001,
+    cocoa = 0x00060002,
+    wayland = 0x00060003,
+    x11 = 0x00060004,
+    null = 0x00060005,
+    _,
+};
+
+const InitHintCode = enum(c_int) {
+    joystick_hat_buttons = 0x00050001,
+    angle_platform_type = 0x00050002,
+    platform = 0x00050003,
+    cocoa_chdir_resources = 0x00051001,
+    cocoa_menubar = 0x00051002,
+    x11_xcb_vulkan_surface = 0x00052001,
+    // wayland_libdecor = 0x00053001,
+    _,
+};
+
+pub const InitHints = struct {
+    joystick_hat_buttons: bool = false,
+    angle_platform: AnglePlatform = .none,
+    platform: Platform = .any,
+    cocoa_chdir_resources: bool = false,
+    cocoa_menu_bar: bool = false,
+    xcb_vulkan_surface: bool = false,
+};
 
 pub const Error = error{
     NotInitialized,
@@ -17,26 +66,43 @@ pub const Error = error{
     PlatformUnavailable,
 };
 
-const ErrorCode = enum(c_int) {
-    NoError = c.GLFW_NO_ERROR,
-    NotInitialized = c.GLFW_NOT_INITIALIZED,
-    NoCurrentContext = c.GLFW_NO_CURRENT_CONTEXT,
-    InvalidEnum = c.GLFW_INVALID_ENUM,
-    InvalidValue = c.GLFW_INVALID_VALUE,
-    OutOfMemory = c.GLFW_OUT_OF_MEMORY,
-    APIUnavailable = c.GLFW_API_UNAVAILABLE,
-    VersionUnavailable = c.GLFW_VERSION_UNAVAILABLE,
-    PlatformError = c.GLFW_PLATFORM_ERROR,
-    FormatUnavailable = c.GLFW_FORMAT_UNAVAILABLE,
-    NoWindowContext = c.GLFW_NO_WINDOW_CONTEXT,
-    CursorUnavailable = c.GLFW_CURSOR_UNAVAILABLE,
-    FeatureUnavailable = c.GLFW_FEATURE_UNAVAILABLE,
-    FeatureUnimplemented = c.GLFW_FEATURE_UNIMPLEMENTED,
-    PlatformUnavailable = c.GLFW_PLATFORM_UNAVAILABLE,
+pub const ErrorCode = enum(c_int) {
+    none = 0x00000000,
+    not_initialized = 0x00010001,
+    no_current_context = 0x00010002,
+    invalid_enum = 0x00010003,
+    invalid_value = 0x00010004,
+    out_of_memory = 0x00010005,
+    api_unavailable = 0x00010006,
+    version_unavailable = 0x00010007,
+    platform_error = 0x00010008,
+    format_unavailable = 0x00010009,
+    no_window_context = 0x0001000A,
+    cursor_unavailable = 0x0001000B,
+    feature_unavailable = 0x0001000C,
+    feature_unimplemented = 0x0001000D,
+    platform_unavailable = 0x0001000E,
+    _,
 };
 
-fn toError(code: ErrorCode) ?Error {
-    return switch (code) {
+pub fn init(hints: InitHints) Error!void {
+    glfwInitHint(.joystick_hat_buttons, @intFromBool(hints.joystick_hat_buttons));
+    glfwInitHint(.platform, @backingInt(hints.platform));
+    glfwInitHint(.angle_platform_type, @backingInt(hints.angle_platform));
+    glfwInitHint(.cocoa_chdir_resources, @intFromBool(hints.cocoa.chdir_resources));
+    glfwInitHint(.cocoa_menubar, @intFromBool(hints.cocoa_menu_bar));
+    glfwInitHint(.x11_xcb_vulkan_surface, @intFromBool(hints.xcb_vulkan_surface));
+
+    if (glfwInit() == 0) {
+        try errorCheck();
+        unreachable;
+    }
+}
+
+pub const deinit = glfwTerminate;
+
+pub fn errorCheck() Error!void {
+    return switch (glfwGetError(null)) {
         .NoError => null,
         .NotInitialized => Error.NotInitialized,
         .NoCurrentContext => Error.NoCurrentContext,
@@ -55,85 +121,24 @@ fn toError(code: ErrorCode) ?Error {
     };
 }
 
-pub fn errorCheck() Error!void {
-    var desc: [*c]const u8 = undefined;
-    if (toError(c.glfwGetError(&desc))) |e| {
-        return e;
-    }
-}
+pub const getPlatform = glfwGetPlatform;
 
-pub const Platform = enum(c_int) {
-    any = c.GLFW_ANY_PLATFORM,
-    win32 = c.GLFW_PLATFORM_WIN32,
-    cocoa = c.GLFW_PLATFORM_COCOA,
-    wayland = c.GLFW_PLATFORM_WAYLAND,
-    x11 = c.GLFW_PLATFORM_X11,
-    null = c.GLFW_PLATFORM_NULL,
-    _,
-};
+pub const getTime = glfwGetTime;
 
-pub const InitHints = struct {
-    joystick_hat_buttons: bool = true,
-    platform: Platform = .any,
-    angle_platform: AnglePlatform = .none,
+pub const pollEvents = glfwPollEvents;
+pub const waitEvents = glfwWaitEvents;
+pub const waitEventsTimeout = glfwWaitEventsTimeout;
+pub const postEmptyEvent = glfwPostEmptyEvent;
 
-    cocoa: Cocoa = .{},
-    wayland: Wayland = .{},
-    x11: X11 = .{},
+extern fn glfwInit() c_int;
+extern fn glfwTerminate() void;
+extern fn glfwInitHint(InitHintCode, value: c_int) void;
+extern fn glfwGetError(_: [*c][*c]const u8) ErrorCode;
+extern fn glfwGetPlatform() Platform;
 
-    fn set(self: InitHints) void {
-        c.glfwInitHint(c.GLFW_JOYSTICK_HAT_BUTTONS, @intFromBool(self.joystick_hat_buttons));
-        c.glfwInitHint(c.GLFW_PLATFORM, @backingInt(self.platform));
-        c.glfwInitHint(c.GLFW_ANGLE_PLATFORM_TYPE, @backingInt(self.angle_platform));
-        c.glfwInitHint(c.GLFW_COCOA_CHDIR_RESOURCES, @intFromBool(self.cocoa.chdir_resources));
-        c.glfwInitHint(c.GLFW_COCOA_MENUBAR, @intFromBool(self.cocoa.menubar));
-        c.glfwInitHint(c.GLFW_WAYLAND_LIBDECOR, @backingInt(self.wayland.libdecor));
-        c.glfwInitHint(c.GLFW_X11_XCB_VULKAN_SURFACE, @intFromBool(self.x11.xcb_vulkan_surface));
-    }
+extern fn glfwGetTime() f64;
 
-    pub const AnglePlatform = enum(c_int) {
-        none = c.GLFW_ANGLE_PLATFORM_TYPE_NONE,
-        opengl = c.GLFW_ANGLE_PLATFORM_TYPE_OPENGL,
-        opengles = c.GLFW_ANGLE_PLATFORM_TYPE_OPENGLES,
-        d3d9 = c.GLFW_ANGLE_PLATFORM_TYPE_D3D9,
-        d3d11 = c.GLFW_ANGLE_PLATFORM_TYPE_D3D11,
-        vulkan = c.GLFW_ANGLE_PLATFORM_TYPE_VULKAN,
-        metal = c.GLFW_ANGLE_PLATFORM_TYPE_METAL,
-    };
-
-    pub const Cocoa = struct {
-        chdir_resources: bool = true,
-        menubar: bool = true,
-    };
-
-    pub const Wayland = struct {
-        libdecor: bool = false,
-    };
-
-    pub const X11 = struct {
-        xcb_vulkan_surface: bool = false,
-    };
-};
-
-pub fn init(hints: InitHints) Error!void {
-    hints.set();
-    if (c.glfwInit() == c.GLFW_TRUE) {
-        return;
-    }
-    try errorCheck();
-}
-
-pub fn deinit() void {
-    c.glfwTerminate();
-}
-
-pub const getTime = c.glfwGetTime;
-
-pub fn getPlatform() Platform {
-    return @fromBackingInt(@intCast(c.glfwGetPlatform()));
-}
-
-pub const pollEvents = c.glfwPollEvents;
-pub const waitEvents = c.glfwWaitEvents;
-pub const waitEventsTimeout = c.glfwWaitEventsTimeout;
-pub const postEmptyEvent = c.glfwPostEmptyEvent;
+extern fn glfwPollEvents() void;
+extern fn glfwWaitEvents() void;
+extern fn glfwWaitEventsTimeout(timeout: f64) void;
+extern fn glfwPostEmptyEvent() void;
